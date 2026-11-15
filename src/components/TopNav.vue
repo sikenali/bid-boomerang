@@ -92,14 +92,26 @@ function toggleTheme() {
 
 <style scoped>
 .top-nav {
+  position: relative;
   height: var(--nav-h);
-  background: var(--color-bg-white);
-  padding: 0 24px;
+  background: rgba(var(--glass-bg-rgb), var(--glass-opacity));
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  padding: 0 32px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-shrink: 0;
-  border-bottom: 0.7px solid var(--color-border-soft);
+}
+
+.top-nav::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 0.7px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-primary) 25%, transparent) 50%, transparent);
 }
 
 .nav-left {
@@ -210,8 +222,8 @@ function toggleTheme() {
 }
 
 .nav-btn {
-  width: 32px;
-  height: 32px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   border: none;
   background-color: var(--color-bg-white);
@@ -221,7 +233,11 @@ function toggleTheme() {
   justify-content: center;
   cursor: pointer;
   color: var(--color-text-secondary);
-  transition: background-color var(--t-base) var(--ease), color var(--t-base) var(--ease), transform var(--t-base) var(--ease), box-shadow var(--t-base) var(--ease);
+  transition:
+    background-color var(--t-base) var(--ease-spring),
+    color var(--t-base) var(--ease-spring),
+    transform var(--t-base) var(--ease-spring),
+    box-shadow var(--t-base) var(--ease-spring);
 }
 
 .nav-btn:hover {
