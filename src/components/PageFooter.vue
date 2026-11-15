@@ -10,12 +10,12 @@
     <div class="footer-actions">
       <UiTip text="企业信用" placement="top">
         <div class="footer-icon-btn" @click="$emit('credit-query')">
-          <RiShieldCheckLine size="14" />
+          <RiShieldCheckLine size="13" />
         </div>
       </UiTip>
       <UiTip text="招标网站" placement="top">
         <div class="footer-icon-btn" @click="$emit('bidding-sites')">
-          <RiLinksLine size="14" />
+          <RiLinksLine size="13" />
         </div>
       </UiTip>
     </div>
@@ -37,15 +37,27 @@ const year = BRAND_YEAR;
 
 <style scoped>
 .page-footer {
+  position: relative;
   height: var(--footer-h);
   padding: 0 32px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  background: linear-gradient(180deg, var(--color-bg-white) 0%, var(--color-bg-secondary) 100%);
-  border-top: 1px solid var(--color-border-soft);
+  background: rgba(var(--glass-bg-rgb), 0.75);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   flex-shrink: 0;
+}
+
+.page-footer::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 0.7px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-primary) 25%, transparent) 50%, transparent);
 }
 
 .footer-brand {
@@ -61,7 +73,7 @@ const year = BRAND_YEAR;
 }
 
 .footer-brand-text {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--color-text-body);
   white-space: nowrap;
@@ -76,8 +88,8 @@ const year = BRAND_YEAR;
 }
 
 .footer-icon-btn {
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
   background-color: var(--color-bg-white);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
@@ -86,7 +98,11 @@ const year = BRAND_YEAR;
   justify-content: center;
   cursor: pointer;
   color: var(--color-text-secondary);
-  transition: background-color var(--t-base) var(--ease), color var(--t-base) var(--ease), transform var(--t-base) var(--ease), box-shadow var(--t-base) var(--ease);
+  transition:
+    background-color var(--t-base) var(--ease-spring),
+    color var(--t-base) var(--ease-spring),
+    transform var(--t-base) var(--ease-spring),
+    box-shadow var(--t-base) var(--ease-spring);
 }
 
 .footer-icon-btn:hover {
