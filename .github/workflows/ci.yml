@@ -43,9 +43,43 @@ jobs:
           path: dist
           retention-days: 14
 
+  subapps:
+    name: Build Sub-apps Bundle (self-contained)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Checkout sub-apps (siblings)
+        run: |
+          set -e
+          for app in bid-extractor bid-maker bid-typesetting bid-quotation bid-compare bid-checker; do
+            if git clone --depth 1 "https://github.com/sikenali/$app.git" "$GITHUB_WORKSPACE/../$app" 2>/dev/null; then
+              echo "  ✅ $app"
+            else
+              echo "  ⚠️ $app clone 失败(build-subapps 将写入占位页)"
+            fi
+          done
+
+      - name: Build & stage sub-apps
+        run: node scripts/build-subapps.cjs
+
+      - name: Upload subapps bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: subapps-bundle
+          path: subapps
+          if-no-files-found: error
+
   desktop:
     name: Desktop ${{ matrix.label }}
-    needs: build
+    needs: [build, subapps]
     if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     runs-on: ${{ matrix.os }}
     strategy:
@@ -80,6 +114,12 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Download subapps bundle (self-contained)
+        uses: actions/download-artifact@v4
+        with:
+          name: subapps-bundle
+          path: subapps
 
       - name: Build & Package (${{ matrix.flag }})
         # 脚本内部:构建主壳前端(vite build) -> electron-builder 出包

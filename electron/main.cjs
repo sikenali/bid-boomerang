@@ -10,9 +10,10 @@
  * 开发模式(NODE_ENV=development):不启动静态服务器,直接加载 vite dev server。
  * 端口被占用时自动改用空闲端口,避免与本机开发实例(5173)冲突。
  *
- * 关于六个子应用:主壳通过 Wujie 拉取子应用资源,子应用地址在构建时由
- * VITE_SUBAPP_URLS 决定(默认 http://127.0.0.1:5101~5106)。桌面端不需要
- * 公网地址,但要求这些本地服务回 CORS 头(Access-Control-Allow-Origin: *)。
+ * 关于六个子应用:自包含打包时,六个子应用静态产物随安装包一并携带
+ * (extraResources -> resources/subapps/*),主进程启动 6 个本地静态服务(默认 5101~5106)
+ * 供 Wujie 加载;也可用 subs.json / BID_SUBAPP_URLS 覆盖指向远端部署。
+ * Wujie 跨源拉取子应用资源要求这些服务回 CORS 头(Access-Control-Allow-Origin: *)。
  */
 
 const { app, BrowserWindow, shell, dialog, ipcMain } = require('electron');
@@ -25,6 +26,16 @@ const os = require('os');
 const isDev = process.env.NODE_ENV === 'development';
 const APP_NAME = '回旋标';
 const PREF_STATIC_PORT = 18000;
+
+// 内置子应用(自包含打包):主进程启动的本地静态服务端口(与 dev 约定一致)
+const SUB_APP_DEFS = [
+  { name: 'bid-extractor', port: 5101 },
+  { name: 'bid-maker', port: 5102 },
+  { name: 'bid-typesetting', port: 5103 },
+  { name: 'bid-quotation', port: 5104 },
+  { name: 'bid-compare', port: 5105 },
+  { name: 'bid-checker', port: 5106 },
+];
 
 /* ------------------------------------------------------------------ *
  * 运行时子应用地址配置
@@ -83,9 +94,45 @@ function distRoot() {
   return path.join(app.getAppPath(), '..', 'dist');
 }
 
+/** 内置子应用静态产物目录:开发取仓库 subapps,生产取 extraResources 释放的 resources/subapps。 */
+function subappsRoot() {
+  if (isDev) return path.join(__dirname, '..', 'subapps');
+  return path.join(app.getAppPath(), '..', 'subapps');
+}
+
+/**
+ * 启动内置子应用本地静态服务(自包含打包)。
+ * 每个子应用独立端口(默认 5101~5106),端口被占则回落空闲端口;
+ * 记录实际地址供 loadSubAppUrls 注入,使未配置 subs.json 时默认指向内置服务。
+ * 仅打包(非 dev)时调用,dev 用 vite dev server 加载子应用。
+ */
+async function startBundledSubApps() {
+  const root = subappsRoot();
+  for (const def of SUB_APP_DEFS) {
+    const appRoot = path.join(root, def.name);
+    if (!fs.existsSync(path.join(appRoot, 'index.html'))) {
+      console.log(`[desktop] 子应用 ${def.name} 未打包,跳过内置服务`);
+      continue;
+    }
+    try {
+      const port = await pickPort(def.port);
+      const server = await serveStatic(appRoot, port, { injectRuntimeConfig: false });
+      bundledServers.push(server);
+      bundledSubAppUrls[def.name] = `http://127.0.0.1:${port}`;
+      console.log(`[desktop] 内置子应用服务 ${def.name} -> http://127.0.0.1:${port}`);
+    } catch (error) {
+      console.warn(`[desktop] 子应用 ${def.name} 内置服务启动失败:`, error.message);
+    }
+  }
+}
+
 let mainWindow = null;
 let staticServer = null;
 let staticPort = 0;
+
+// 内置子应用服务的实际地址(端口被占时回落空闲端口)与已启动的服务
+let bundledSubAppUrls = {};
+const bundledServers = [];
 
 // ── 端口分配 ───────────────────────────────────────────────────────────
 
@@ -134,7 +181,7 @@ const MIME = {
   '.map': 'application/json; charset=utf-8',
 };
 
-function serveStatic(root) {
+function serveStatic(root, port, { injectRuntimeConfig = true } = {}) {
   return new Promise((resolve, reject) => {
     const server = http.createServer((req, res) => {
       let pathname;
@@ -156,7 +203,8 @@ function serveStatic(root) {
       }
 
       // 运行时子应用地址:主壳同步读取 window.__SUBAPP_URLS__
-      if (pathname === '/runtime-config.js') {
+      // (仅主壳 HTML 注入;子应用自身资源不做此注入)
+      if (injectRuntimeConfig && pathname === '/runtime-config.js') {
         const payload = JSON.stringify(readSubAppOverrides());
         res.writeHead(200, {
           'Content-Type': 'text/javascript; charset=utf-8',
@@ -188,7 +236,7 @@ function serveStatic(root) {
       };
 
       // 首页注入运行时配置脚本(模块脚本 defer,注入位置不影响执行顺序)
-      if (ext === '.html') {
+      if (injectRuntimeConfig && ext === '.html') {
         const html = fs.readFileSync(filePath, 'utf-8');
         const injected = html.includes('<script type="module"')
           ? html.replace('<script type="module"', '  <script src="/runtime-config.js"></script>\n    <script type="module"')
@@ -203,7 +251,7 @@ function serveStatic(root) {
     });
 
     server.on('error', reject);
-    server.listen(staticPort, '127.0.0.1', () => resolve(server));
+    server.listen(port, '127.0.0.1', () => resolve(server));
   });
 }
 
@@ -239,7 +287,8 @@ function loadSubAppUrls() {
       // 忽略非法 JSON,继续尝试下一个来源
     }
   }
-  return {};
+  // 无用户配置时回落内置子应用地址(自包含打包),保证默认指向本地内置服务
+  return { ...bundledSubAppUrls };
 }
 
 // ── 窗口 ───────────────────────────────────────────────────────────────
@@ -296,12 +345,14 @@ app.whenReady().then(async () => {
     }
     staticPort = await pickPort(PREF_STATIC_PORT);
     try {
-      staticServer = await serveStatic(distRoot());
+      staticServer = await serveStatic(distRoot(), staticPort);
     } catch (error) {
       dialog.showErrorBox(APP_NAME, `静态服务器启动失败:${error.message}`);
       app.quit();
       return;
     }
+    // 内置子应用(自包含打包):启动本地静态服务供 wujie 加载
+    await startBundledSubApps();
   }
   createWindow();
 
@@ -316,6 +367,7 @@ app.on('window-all-closed', () => {
 
 app.on('before-quit', () => {
   if (staticServer) staticServer.close();
+  for (const server of bundledServers) server.close();
 });
 
 /* ------------------------------------------------------------------ *

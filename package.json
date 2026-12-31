@@ -14,7 +14,8 @@
     "package:desktop": "node scripts/package-desktop.cjs",
     "package:desktop:win": "node scripts/package-desktop.cjs --win",
     "package:desktop:mac": "node scripts/package-desktop.cjs --mac",
-    "package:desktop:linux": "node scripts/package-desktop.cjs --linux"
+    "package:desktop:linux": "node scripts/package-desktop.cjs --linux",
+    "subapps:build": "node scripts/build-subapps.cjs"
   },
   "dependencies": {
     "@remixicon/vue": "^4.3.0",
@@ -49,6 +50,30 @@
       {
         "from": "dist",
         "to": "dist"
+      },
+      {
+        "from": "subapps/bid-extractor",
+        "to": "subapps/bid-extractor"
+      },
+      {
+        "from": "subapps/bid-maker",
+        "to": "subapps/bid-maker"
+      },
+      {
+        "from": "subapps/bid-typesetting",
+        "to": "subapps/bid-typesetting"
+      },
+      {
+        "from": "subapps/bid-quotation",
+        "to": "subapps/bid-quotation"
+      },
+      {
+        "from": "subapps/bid-compare",
+        "to": "subapps/bid-compare"
+      },
+      {
+        "from": "subapps/bid-checker",
+        "to": "subapps/bid-checker"
       }
     ],
     "asar": true,

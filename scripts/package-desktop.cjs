@@ -44,10 +44,34 @@ function run(label, command, args, cwd = REPO_ROOT) {
 
 applyReleaseVersion();
 
+const SUB_APP_NAMES = [
+  'bid-extractor',
+  'bid-maker',
+  'bid-typesetting',
+  'bid-quotation',
+  'bid-compare',
+  'bid-checker',
+];
+
 const steps = [
   {
     label: '构建主壳前端',
     run: () => run('vite build', NPM, ['run', 'build']),
+  },
+  {
+    label: '暂存子应用(自包含打包)',
+    run: () => {
+      const subappsRoot = path.join(REPO_ROOT, 'subapps');
+      const complete = SUB_APP_NAMES.every((app) =>
+        fs.existsSync(path.join(subappsRoot, app, 'index.html'))
+      );
+      if (complete) {
+        console.log('  subapps/ 已暂存(来自 CI 产物或本地构建),跳过子应用构建');
+        return;
+      }
+      console.log('  subapps/ 未暂存,调用 build-subapps.cjs 从兄弟仓库构建…');
+      run('build sub-apps', process.execPath, [path.join(REPO_ROOT, 'scripts', 'build-subapps.cjs')]);
+    },
   },
   {
     label: 'electron-builder 出包',
