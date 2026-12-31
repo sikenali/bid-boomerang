@@ -56,6 +56,10 @@ jobs:
             label: Windows x64 (exe)
             arch: win-x64
             flag: --win --x64
+          - os: windows-latest
+            label: Windows x64 (portable exe)
+            arch: win-portable
+            flag: --win --x64 --portable
           - os: ubuntu-22.04
             label: Linux x64 (deb + AppImage)
             arch: linux-x64

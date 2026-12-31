@@ -10,6 +10,7 @@
  *   node scripts/package-desktop.js              # 当前平台
  *   node scripts/package-desktop.js --win|--mac|--linux
  *   node scripts/package-desktop.js --mac --arm64
+ *   node scripts/package-desktop.js --win --x64 --portable   # 仅 Windows 免安装 EXE
  *
  * 平台参数原样透传给 electron-builder,例如 "--win --x64"。
  * 注意:本脚本不处理子应用(六星工具各自独立打包/部署),主壳通过
@@ -21,8 +22,14 @@ const fs = require('fs');
 const path = require('path');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
+// --portable:仅出 Windows 免安装(portable)单文件 EXE,不透传给 electron-builder,
+// 而是在下方注入 "--config.win.target=portable" 覆盖默认 nsis 目标。
+const portableOnly = process.argv.slice(2).some((a) => /^(--)?portable$/.test(a));
 // 平台参数整体透传给 electron-builder,例如 "--win --x64" / "--mac --arm64"
-const platformArgs = process.argv.slice(2).map((a) => (/^--/.test(a) ? a : `--${a}`));
+const platformArgs = process.argv
+  .slice(2)
+  .filter((a) => !/^(--)?portable$/.test(a))
+  .map((a) => (/^--/.test(a) ? a : `--${a}`));
 const platformFlag = platformArgs.join(' ');
 
 const NPM = process.platform === 'win32' ? 'npm.cmd' : 'npm';
@@ -46,6 +53,8 @@ const steps = [
     label: 'electron-builder 出包',
     run: () => {
       const args = ['exec', 'electron-builder', '--'];
+      // 仅构建 Windows 免安装单文件 EXE(覆盖默认 nsis 目标)
+      if (portableOnly) args.push('--config.win.target=portable');
       if (platformFlag) args.push(...platformArgs);
       run('electron-builder', NPM, args);
     },

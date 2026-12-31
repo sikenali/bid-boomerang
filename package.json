@@ -71,6 +71,9 @@
       "shortcutName": "回旋标",
       "deleteAppDataOnUninstall": false
     },
+    "portable": {
+      "artifactName": "${name}-${version}-${os}-${arch}-portable.${ext}"
+    },
     "linux": {
       "target": [
         {
