@@ -98,7 +98,7 @@ jobs:
             label: Linux x64 (deb + AppImage)
             arch: linux-x64
             flag: --linux --x64
-          - os: macos-14
+          - os: macos-15
             label: macOS x64 + arm64 (dmg)
             arch: mac-universal
             flag: --mac --x64 --arm64
